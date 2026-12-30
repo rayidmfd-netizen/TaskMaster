@@ -1,5 +1,5 @@
 -- TASK MASTER AUTO START
-local MAIN_URL = "https://raw.githubusercontent.com/rayidmfd-netizen/TaskMaster/029e26051ffb9fcbcf4b947e9dd66d6c3d9f6352/TASK_MASTER.lua"
+local MAIN_URL = "https://raw.githubusercontent.com/rayidmfd-netizen/TaskMaster/main/TASK_MASTER.lua"
 
 local LOADER_URL = "https://raw.githubusercontent.com/rayidmfd-netizen/TaskMaster/main/TASK_MASTER_AUTO_START.lua"
 
