@@ -1580,7 +1580,17 @@ local function httpGet(url)
         })
 
         if response and response.StatusCode == 200 then
-            return response.Body
+-- AUTO SERVER HOP EVERY 2 MINUTES
+task.spawn(function()
+    while running do
+        task.wait(120)
+
+        if running then
+            print("[TASK MASTER] 2 minutes passed - changing server")
+            serverHop()
+        end
+    end
+end)            return response.Body
         end
 
         error("HTTP request failed")
