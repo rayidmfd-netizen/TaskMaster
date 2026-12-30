@@ -135,6 +135,7 @@ gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
 gui.Parent = playerGui
+gui.Enabled = false
 
 local function corner(obj, radius)
     local c = Instance.new("UICorner")
