@@ -1557,14 +1557,14 @@ track(RunService.Stepped:Connect(function()
 end))  
   
 --==================================================
--- CREATE SERVER | CUSTOM SERVER
+-- CREATE SERVER | CUSTOM SERVER | RETRY UNTIL TELEPORT
 --==================================================
 
 local serverCard = makeCard("CREATE SERVER", 105)
 
 makeLabel(
     serverCard,
-    "CREATE CUSTOM SERVER | AUTOMATIC",
+    "CREATE CUSTOM SERVER | AUTO RETRY",
     UDim2.new(0, 12, 0, 8),
     UDim2.new(1, -24, 0, 20),
     C.Accent
@@ -1577,77 +1577,108 @@ serverHop = function()
     if not running or serverHopBusy then return end
 
     serverHopBusy = true
-    serverStatus.Text = "STATUS: OPENING TELEPORT..."
-
     task.spawn(function()
-        local ok, err = pcall(function()
-            local gameUI = playerGui:WaitForChild("Interface")
-                :WaitForChild("GameUI")
+        local startingJobId = game.JobId
+        local attempt = 0
 
-            local openButton = gameUI:WaitForChild("HUBTp")
-                :WaitForChild("TeleportUI")
-                :WaitForChild("Button")
+        while running and game.JobId == startingJobId do
+            attempt += 1
+            serverStatus.Text = "STATUS: CREATE ATTEMPT " .. attempt
 
-            local teleport = gameUI:WaitForChild("Main")
-                :WaitForChild("Frames")
-                :WaitForChild("Teleport")
+            local ok, err = pcall(function()
+                local gameUI = playerGui:WaitForChild("Interface")
+                    :WaitForChild("GameUI")
 
-            local custom = teleport:WaitForChild("CUSTOMServer")
+                local openButton = gameUI:WaitForChild("HUBTp")
+                    :WaitForChild("TeleportUI")
+                    :WaitForChild("Button")
 
-            local createButton = custom:WaitForChild("Info")
-                :WaitForChild("CreateServer")
+                local teleport = gameUI:WaitForChild("Main")
+                    :WaitForChild("Frames")
+                    :WaitForChild("Teleport")
 
-            local confirmation = gameUI:WaitForChild("Confirmations")
-                :WaitForChild("YesOrNo")
+                local custom = teleport:WaitForChild("CUSTOMServer")
+                local createButton = custom:WaitForChild("Info")
+                    :WaitForChild("CreateServer")
 
-            firesignal(openButton.Activated)
-            task.wait(1)
+                local confirmation = gameUI:WaitForChild("Confirmations")
+                    :WaitForChild("YesOrNo")
 
-            if not running then return end
-
-            custom.Visible = true
-            task.wait(0.5)
-
-            if not running then return end
-
-            firesignal(createButton.Activated)
-
-            local appeared = false
-
-            for _ = 1, 40 do
+                -- Open Teleport window and select Custom Server page.
+                firesignal(openButton.Activated)
+                task.wait(1)
                 if not running then return end
 
+                custom.Visible = true
+                task.wait(0.5)
+                if not running then return end
+
+                -- Clear any stale confirmation before requesting creation.
                 if confirmation.Visible then
-                    appeared = true
+                    local oldNo = confirmation:FindFirstChild("No", true)
+                    if oldNo and oldNo:IsA("TextButton") then
+                        firesignal(oldNo.Activated)
+                        task.wait(0.3)
+                    end
+                end
+
+                firesignal(createButton.Activated)
+
+                local appeared = false
+                for _ = 1, 60 do -- wait up to 15 seconds
+                    if not running then return end
+                    if confirmation.Visible then
+                        appeared = true
+                        break
+                    end
+                    task.wait(0.25)
+                end
+
+                if not appeared then
+                    error("Confirmation did not appear")
+                end
+
+                local yesButton = confirmation:FindFirstChild("Yes", true)
+                if not yesButton or not yesButton:IsA("TextButton") then
+                    error("YES button was not found")
+                end
+
+                task.wait(0.4)
+                if not running then return end
+
+                firesignal(yesButton.Activated)
+                serverStatus.Text = "STATUS: CONFIRMED - WAITING FOR NEW SERVER"
+                print("[TASK MASTER] Custom server confirmation pressed; attempt " .. attempt)
+            end)
+
+            if not ok then
+                serverStatus.Text = "STATUS: FAILED - RETRYING"
+                warn("[TASK MASTER] Custom Server attempt " .. attempt .. ": " .. tostring(err))
+                task.wait(5)
+            else
+                -- A successful YES click is not enough: verify that teleport happened.
+                local changed = false
+                for _ = 1, 40 do -- wait up to 20 seconds
+                    if not running then break end
+                    if game.JobId ~= startingJobId then
+                        changed = true
+                        break
+                    end
+                    task.wait(0.5)
+                end
+
+                if changed then
+                    serverStatus.Text = "STATUS: NEW SERVER JOINED"
+                    print("[TASK MASTER] New server joined")
                     break
                 end
 
-                task.wait(0.25)
+                if running then
+                    serverStatus.Text = "STATUS: NO TELEPORT - RETRYING"
+                    warn("[TASK MASTER] No server change detected; retrying creation")
+                    task.wait(5)
+                end
             end
-
-            if not appeared then
-                error("CREATE CUSTOM SERVER confirmation did not appear")
-            end
-
-            local yesButton = confirmation:FindFirstChild("Yes", true)
-
-            if not yesButton or not yesButton:IsA("TextButton") then
-                error("Confirmation YES button was not found")
-            end
-
-            task.wait(0.3)
-
-            if not running then return end
-
-            firesignal(yesButton.Activated)
-
-            serverStatus.Text = "STATUS: YES PRESSED - JOINING..."
-            print("[TASK MASTER] Custom server confirmation pressed")
-        end)
-
-        if not ok then
-            serverStatus.Text = "STATUS: FAILED"
-            warn("[TASK MASTER] Custom Server: " .. tostring(err))
         end
 
         serverHopBusy = false
@@ -1660,18 +1691,6 @@ makeButton(
     58,
     serverHop
 )
-
--- AUTO SERVER HOP EVERY 2 MINUTES
-task.spawn(function()
-    while running do
-        task.wait(120)
-
-        if running then
-            print("[TASK MASTER] 2 minutes passed - creating custom server")
-            serverHop()
-        end
-    end
-end)
 
 --==================================================  
 -- CHARACTER RESPAWN  
