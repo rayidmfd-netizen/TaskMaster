@@ -652,7 +652,7 @@ local function runCrateStage(crateTarget, stageName)
         -- Do not count a crate unless all five teleports succeeded.
         if successfulTeleports < 5 then
             crateStatus.Text = "STATUS: CRATE INCOMPLETE - RETRYING"
-            task.wait(0.5)
+            task.wait(1)
             continue
         end
 
@@ -660,7 +660,7 @@ local function runCrateStage(crateTarget, stageName)
         crateStatus.Text = "STATUS: WAITING FOR " .. crate.Name .. " TO DISAPPEAR"
 
         while running and CrateEnabled and crate.Parent == runtime do
-            task.wait(0.25)
+            task.wait(1)
         end
 
         if crate.Parent ~= runtime then
