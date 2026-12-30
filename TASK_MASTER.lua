@@ -1108,7 +1108,7 @@ local function runNumbers()
             local numbers = board:FindFirstChild("Numbers")
 
             if not other or not numbers then
-                task.wait(0.3)
+                task.wait(0.5)
                 continue
             end
 
