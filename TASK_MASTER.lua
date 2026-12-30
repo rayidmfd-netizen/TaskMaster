@@ -543,41 +543,6 @@ makeButton(taskCard, "STOP ALL TASKS", 163, function()
         updateTaskButton(name)
     end
 
-    taskStatus.Text = "STATUS: ALL TASKS STOPPED"
-end)
-
---==================================================
--- MILITARY CRATES GUI
---==================================================
-
-local crateCard = makeCard("MILITARY CRATES", 100)
-
-makeLabel(
-    crateCard,
-    "MILITARY CRATES",
-    UDim2.new(0, 12, 0, 8),
-    UDim2.new(1, -24, 0, 20),
-    C.Accent
-)
-
-local crateStatus = statusLabel(crateCard, "STATUS: WAITING FOR NUMBERS", 31)
-
-local crateButton = makeButton(
-    crateCard,
-    "AUTO TELEPORT: OFF",
-    58
-)
-
---==================================================
--- STAGED CRATE SYSTEM: 5 TELEPORTS, THEN WAIT FOR DESPAWN
---==================================================
-
-local function stopCrates()
-    CrateEnabled = false
-    crateButton.Text = "AUTO TELEPORT: OFF"
-    crateButton.BackgroundColor3 = Color3.new(1, 1, 1)
-    crateStatus.Text = "STATUS: OFF"
-end
 
 local function runCrateStage(crateTarget, stageName)
     if not running or CrateBusy then
@@ -592,54 +557,82 @@ local function runCrateStage(crateTarget, stageName)
     local completed = 0
 
     while running and CrateEnabled and completed < crateTarget do
+        local waitStarted = os.clock()
         local runtime = getCrateRuntime()
+        local crate = runtime and getFirstAvailableCrate()
 
-        if not runtime then
-            crateStatus.Text = "STATUS: WAITING FOR RUNTIME"
+        while running and CrateEnabled
+        and (not runtime or not crate)
+        and os.clock() - waitStarted < 10 do
+            crateStatus.Text = "STATUS: SEARCHING FOR CRATES..."
             task.wait(0.5)
-            continue
+            runtime = getCrateRuntime()
+            crate = runtime and getFirstAvailableCrate()
         end
 
-        local crate = getFirstAvailableCrate()
+        if not running or not CrateEnabled then break end
 
-        if not crate then
-            crateStatus.Text = "STATUS: WAITING FOR CRATE "
-                .. tostring(completed + 1) .. "/" .. tostring(crateTarget)
-            task.wait(0.5)
-            continue
+        if not runtime or not crate then
+            print("[TASK MASTER] No crates found - skipping crate stage")
+            completed = crateTarget
+            break
         end
 
-        crateStatus.Text = "STATUS: " .. stageName
-            .. " | " .. crate.Name .. " | 0/5"
+        crateStatus.Text = "STATUS: " .. stageName .. " | " .. crate.Name
 
         local successfulTeleports = 0
+        local targetStarted = os.clock()
 
         while running and CrateEnabled
         and crate.Parent == runtime
-        and successfulTeleports < 5 do
+        and successfulTeleports < 5
+        and os.clock() - targetStarted < 10 do
 
             local character = player.Character
-            local root = character
-                and character:FindFirstChild("HumanoidRootPart")
+            local root = character and character:FindFirstChild("HumanoidRootPart")
             local part = getCratePart(crate)
 
-            if not root or not root.Parent or not part or not part.Parent then
-                crateStatus.Text = "STATUS: WAITING FOR CRATE TARGET"
-                task.wait(0.35)
-                continue
+            if root and root.Parent and part and part.Parent then
+                local ok = pcall(function()
+                    root.CFrame = part.CFrame * CFrame.new(0, 4, 0)
+                end)
+
+                if ok then
+                    successfulTeleports += 1
+                    crateStatus.Text = "STATUS: " .. stageName
+                        .. " | " .. successfulTeleports .. "/5"
+                end
             end
 
-            local ok, err = pcall(function()
-                root.CFrame = part.CFrame * CFrame.new(0, 4, 0)
-            end)
+            task.wait(1 / 3)
+        end
 
-            if ok then
-                successfulTeleports += 1
-                crateStatus.Text = "STATUS: " .. stageName
-                    .. " | " .. crate.Name .. " | "
-                    .. successfulTeleports .. "/5"
-            else
-                warn("[TASK MASTER] Crate: " .. tostring(err))
+        if not running or not CrateEnabled then break end
+
+        local disappearStarted = os.clock()
+
+        while running and CrateEnabled
+        and crate.Parent == runtime
+        and os.clock() - disappearStarted < 10 do
+            task.wait(0.25)
+        end
+
+        CrateVisited[crate] = true
+        completed += 1
+
+        print("[TASK MASTER] Crate skipped/completed: "
+            .. crate.Name .. " | " .. successfulTeleports .. "/5")
+
+    end
+
+    CrateEnabled = false
+    CrateBusy = false
+    crateButton.Text = "AUTO TELEPORT: OFF"
+    crateButton.BackgroundColor3 = Color3.new(1, 1, 1)
+
+    return running and completed >= crateTarget
+end
+
             end
 
             task.wait(1 / 3)
