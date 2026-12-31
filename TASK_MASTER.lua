@@ -882,14 +882,12 @@ task.spawn(function()
                         LockpickWasAligned = false    
                         lockpickRelease()    
                     elseif not LockpickWasAligned then    
-                        -- Release first so an already-aligned pin still gets a fresh press.    
-                        lockpickRelease()    
-                        task.wait(0.03)    
-
-                        if running then    
-                            lockpickPress()    
-                            LockpickWasAligned = true    
-                            print("[LOCKPICK] ALIGNED - PRESSING")    
+                        -- Press W immediately when alignment is first detected, including on the first visible frame.
+                        lockpickRelease()
+                        if running and mg.Enabled and lock.Visible then
+                            lockpickPress()
+                            LockpickWasAligned = LockpickHeld
+                            print("[LOCKPICK] ALIGNED ON START - PRESSING W")
                         end    
                     end    
                 end    
