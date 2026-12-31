@@ -9,6 +9,32 @@
 -- AUTO LOCKPICK | KEYBOARD FIX    
 --==================================================    
     
+--==================================================
+-- AUTO RESTART AFTER SERVER TELEPORT
+--==================================================
+local TASK_MASTER_URL = "https://raw.githubusercontent.com/rayidmfd-netizen/TaskMaster/main/TASK_MASTER.lua"
+
+local queueTaskMaster =
+    queue_on_teleport
+    or (syn and syn.queue_on_teleport)
+    or (fluxus and fluxus.queue_on_teleport)
+
+if type(queueTaskMaster) == "function" then
+    local queued, queueError = pcall(function()
+        queueTaskMaster(
+            'loadstring(game:HttpGet("' .. TASK_MASTER_URL .. '"))()'
+        )
+    end)
+
+    if queued then
+        print("[TASK MASTER] AUTO RESTART QUEUED FOR NEXT SERVER")
+    else
+        warn("[TASK MASTER] AUTO RESTART QUEUE FAILED: " .. tostring(queueError))
+    end
+else
+    warn("[TASK MASTER] queue_on_teleport is unavailable; automatic restart after teleport is not supported by this executor")
+end
+
 -- SERVICES    
 local Players = game:GetService("Players")    
 local UIS = game:GetService("UserInputService")    
