@@ -852,12 +852,8 @@ task.spawn(function()
             and currentLock  
             and currentLock.Visible then  
   
-                -- Reset the keyboard state on every new lockpick screen.  
-                -- Always send W-UP first, even if our local held flag is stale,  
-                -- so an already-held key cannot block the first aligned press.  
-                lockpickKeyUp(Enum.KeyCode.W)  
-                LockpickHeld = false  
-                print("[LOCKPICK] OPENED - KEY RESET, WAITING FOR ALIGNMENT")  
+                lockpickPress()  
+                print("[LOCKPICK] OPENED")  
             end  
         end  
   
