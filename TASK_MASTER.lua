@@ -1589,9 +1589,14 @@ serverHop = function()
                 local gameUI = playerGui:WaitForChild("Interface")
                     :WaitForChild("GameUI")
 
-                local openButton = gameUI:WaitForChild("HUBTp")
-                    :WaitForChild("TeleportUI")
-                    :WaitForChild("Button")
+                local topbarTeleportButton = playerGui:WaitForChild("TopbarStandard")
+                    :WaitForChild("Holders")
+                    :WaitForChild("Left")
+                    :WaitForChild("Teleports")
+                    :WaitForChild("IconButton")
+                    :WaitForChild("Menu")
+                    :WaitForChild("IconSpot")
+                    :WaitForChild("ClickRegion")
 
                 local teleport = gameUI:WaitForChild("Main")
                     :WaitForChild("Frames")
@@ -1604,8 +1609,11 @@ serverHop = function()
                 local confirmation = gameUI:WaitForChild("Confirmations")
                     :WaitForChild("YesOrNo")
 
-                -- Open Teleport window and select Custom Server page.
-                firesignal(openButton.Activated)
+                -- Press the tested Topbar Teleports button before creating the server.
+                if not topbarTeleportButton:IsA("GuiButton") then
+                    error("Topbar Teleports ClickRegion is not a GuiButton")
+                end
+                firesignal(topbarTeleportButton.Activated)
                 task.wait(1)
                 if not running then return end
 
