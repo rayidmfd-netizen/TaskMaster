@@ -715,7 +715,6 @@ end
 local LockpickHeld = false  
 local LockpickWasOpen = false  
 local LockpickLastMove = 0  
-local LockpickLastPress = 0
 local LockpickStepFunction = nil  
   
 local function getLockpickGui()  
@@ -853,12 +852,8 @@ task.spawn(function()
             and currentLock  
             and currentLock.Visible then  
   
-                -- Reset the keyboard state on every new lockpick screen.  
-                -- Always send W-UP first, even if our local held flag is stale,  
-                -- so an already-held key cannot block the first aligned press.  
-                lockpickKeyUp(Enum.KeyCode.W)  
-                LockpickHeld = false  
-                print("[LOCKPICK] OPENED - KEY RESET, WAITING FOR ALIGNMENT")  
+                lockpickPress()  
+                print("[LOCKPICK] OPENED")  
             end  
         end  
   
@@ -889,14 +884,10 @@ task.spawn(function()
                 else  
                     local state = getLockpickStatusText(status)  
   
-                    if state:find("RATTLING", 1, true) then
-                        lockpickRelease()
-                    elseif os.clock() - LockpickLastPress >= 0.12 then
-                        -- Send a fresh W press/release each time alignment is detected.
-                        lockpickRelease()
-                        lockpickTap(Enum.KeyCode.W)
-                        LockpickLastPress = os.clock()
-                        print("[LOCKPICK] W TAP - ALIGNED")
+                    if state:find("RATTLING", 1, true) then  
+                        lockpickRelease()  
+                    else  
+                        lockpickPress()  
                     end  
                 end  
             end  
@@ -920,7 +911,7 @@ end)
   
 local AutoOpenedPrompts = {}  
 local AutoPromptNearSince = {}  
-local CRATE_OPEN_DELAY = 1.5  -- Wait 1.5 seconds before the first crate-open attempt.
+local CRATE_OPEN_DELAY = 1  -- Wait one second before the first crate-open attempt.
   
 local function isAllowedPrompt(prompt)  
     local path = prompt:GetFullName()  
