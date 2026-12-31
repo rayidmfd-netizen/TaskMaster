@@ -910,6 +910,8 @@ end)
 --==================================================  
   
 local AutoOpenedPrompts = {}  
+local AutoPromptNearSince = {}  
+local CRATE_OPEN_DELAY = 1  -- Wait one second before the first crate-open attempt.
   
 local function isAllowedPrompt(prompt)  
     local path = prompt:GetFullName()  
@@ -931,26 +933,45 @@ task.spawn(function()
                 and prompt.Enabled  
                 and isAllowedPrompt(prompt) then  
   
-                    local anchor = prompt.Parent  
-  
-                    if anchor and anchor:IsA("BasePart") then  
-                        local distance =  
-                            (root.Position - anchor.Position).Magnitude  
-  
-                        if distance <= 5 then  
-                            local last = AutoOpenedPrompts[prompt] or 0  
-  
-                            if os.clock() - last >= 1 then  
-                                AutoOpenedPrompts[prompt] = os.clock()  
-  
-                                pcall(function()  
-                                    fireproximityprompt(prompt)  
-                                end)  
-                            end  
-                        elseif distance > 7 then  
-                            AutoOpenedPrompts[prompt] = nil  
-                        end  
-                    end  
+                    -- ProximityPrompt may be parented to an Attachment,
+                    -- so resolve the actual BasePart before measuring distance.
+                    local anchor = prompt.Parent
+                    if anchor and not anchor:IsA("BasePart") then
+                        anchor = anchor:FindFirstAncestorWhichIsA("BasePart")
+                    end
+
+                    if anchor then
+                        local distance = (root.Position - anchor.Position).Magnitude
+
+                        if distance <= 5 then
+                            local now = os.clock()
+                            AutoPromptNearSince[prompt] = AutoPromptNearSince[prompt] or now
+                            local isCratePrompt = prompt:GetFullName():find("MilitaryCrates.Runtime", 1, true) ~= nil
+                            local delayRequired = isCratePrompt and CRATE_OPEN_DELAY or 0
+
+                            if now - AutoPromptNearSince[prompt] >= delayRequired then
+                                local last = AutoOpenedPrompts[prompt] or 0
+                                if now - last >= 1 then
+                                    -- Only record an attempt after the executor call succeeds.
+                                    local fired = pcall(function()
+                                        fireproximityprompt(prompt)
+                                    end)
+                                    if fired then
+                                        AutoOpenedPrompts[prompt] = now
+                                        print("[TASK MASTER] Prompt pressed: " .. prompt:GetFullName())
+                                    else
+                                        warn("[TASK MASTER] Prompt press failed: " .. prompt:GetFullName())
+                                    end
+                                end
+                            end
+                        elseif distance > 7 then
+                            AutoOpenedPrompts[prompt] = nil
+                            AutoPromptNearSince[prompt] = nil
+                        end
+                    else
+                        AutoOpenedPrompts[prompt] = nil
+                        AutoPromptNearSince[prompt] = nil
+                    end
                 end  
             end  
         end  
