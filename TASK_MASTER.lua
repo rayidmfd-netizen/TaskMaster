@@ -716,7 +716,6 @@ local LockpickHeld = false
 local LockpickWasOpen = false  
 local LockpickLastMove = 0  
 local LockpickLastPress = 0
-local LockpickRepeatActive = false
 local LockpickStepFunction = nil  
   
 local function getLockpickGui()  
@@ -858,63 +857,15 @@ task.spawn(function()
                 -- Always send W-UP first, even if our local held flag is stale,  
                 -- so an already-held key cannot block the first aligned press.  
                 lockpickKeyUp(Enum.KeyCode.W)  
-                LockpickHeld = false  
-                print("[LOCKPICK] OPENED - WAITING 5 SECONDS")
-
-                if not LockpickRepeatActive then
-                    LockpickRepeatActive = true
-                    task.spawn(function()
-                        -- First wait 5 seconds after the lockpick screen appears.
-                        local startedAt = os.clock()
-                        while running and os.clock() - startedAt < 5 do
-                            local checkMg, checkLock = getLockpickGui()
-                            if not (checkMg and checkMg.Enabled and checkLock and checkLock.Visible) then
-                                break
-                            end
-                            task.wait(0.1)
-                        end
-
-                        -- Repeat: hold W for 5 seconds, release for 5 seconds.
-                        while running do
-                            local checkMg, checkLock = getLockpickGui()
-                            if not (checkMg and checkMg.Enabled and checkLock and checkLock.Visible) then
-                                break
-                            end
-
-                            lockpickKeyDown(Enum.KeyCode.W)
-                            LockpickHeld = true
-                            print("[LOCKPICK] W HOLD - 5 SECONDS")
-                            local holdStarted = os.clock()
-                            while running and os.clock() - holdStarted < 5 do
-                                local holdMg, holdLock = getLockpickGui()
-                                if not (holdMg and holdMg.Enabled and holdLock and holdLock.Visible) then
-                                    break
-                                end
-                                task.wait(0.1)
-                            end
-                            lockpickRelease()
-
-                            local releaseStarted = os.clock()
-                            while running and os.clock() - releaseStarted < 5 do
-                                local releaseMg, releaseLock = getLockpickGui()
-                                if not (releaseMg and releaseMg.Enabled and releaseLock and releaseLock.Visible) then
-                                    break
-                                end
-                                task.wait(0.1)
-                            end
-                        end
-
-                        lockpickRelease()
-                        LockpickRepeatActive = false
-                        print("[LOCKPICK] REPEAT STOPPED - SCREEN CLOSED")
-                    end)
-                end
+                LockpickHeld = false
+                LockpickLastPress = 0
+                print("[LOCKPICK] OPENED - KEY RESET, WAITING FOR ALIGNMENT")  
             end  
         end  
   
         LockpickWasOpen = isOpen  
   
-        if isOpen and LockpickStepFunction and not LockpickRepeatActive then  
+        if isOpen and LockpickStepFunction then  
             local current, target, status = readLockpickValues()  
   
             if type(current) == "number"  
@@ -937,23 +888,20 @@ task.spawn(function()
                         LockpickLastMove = os.clock()  
                     end  
                 else  
-                    local state = getLockpickStatusText(status)  
-  
-                    if state:find("RATTLING", 1, true) then
-                        lockpickRelease()
-                    elseif os.clock() - LockpickLastPress >= 0.12 then
-                        -- Send a fresh W press/release each time alignment is detected.
+                    -- Exact alignment must always trigger a W tap. Do not let
+                    -- the RATTLING status suppress the press at the aligned position.
+                    if os.clock() - LockpickLastPress >= 0.12 then
                         lockpickRelease()
                         lockpickTap(Enum.KeyCode.W)
                         LockpickLastPress = os.clock()
-                        print("[LOCKPICK] W TAP - ALIGNED")
-                    end  
+                        print("[LOCKPICK] W TAP - ALIGNED (STATUS BYPASSED)")
+                    end
                 end  
             end  
-        elseif not LockpickRepeatActive then
-            lockpickRelease()
-        end
-
+        else  
+            lockpickRelease()  
+        end  
+  
         task.wait(0.06)  
     end  
   
