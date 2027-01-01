@@ -720,14 +720,14 @@ local LockpickStepFunction = nil
   
 local function getLockpickGui()  
     local mg = getMinigame()  
-    if not mg then return nil, nil, nil, nil end  
+    if not mg then return nil end  
   
     local backdrop = mg:FindFirstChild("Backdrop")  
     local taskCard = backdrop and backdrop:FindFirstChild("TaskCard")  
     local contentFrame = taskCard and taskCard:FindFirstChild("Content")  
     local lock = contentFrame and contentFrame:FindFirstChild("Lockpick")  
   
-    return mg, lock, taskCard, contentFrame  
+    return mg, lock  
 end  
   
 local function findLockpickFunction()  
@@ -827,7 +827,7 @@ task.spawn(function()
     print("[AUTO LOCKPICK] STARTING")  
   
     while running do  
-        local mg, lock, taskCard, contentFrame = getLockpickGui()  
+        local mg, lock = getLockpickGui()  
   
         if not LockpickStepFunction then  
             LockpickStepFunction = findLockpickFunction()  
@@ -839,45 +839,66 @@ task.spawn(function()
   
         local isOpen = mg ~= nil  
             and mg.Enabled  
-            and taskCard ~= nil  
-            and taskCard.Visible  
-            and contentFrame ~= nil  
-            and contentFrame.Visible  
             and lock ~= nil  
             and lock.Visible  
   
         if isOpen and not LockpickWasOpen then  
             task.wait(0.1)  
   
-            local currentMg, currentLock, currentTaskCard, currentContentFrame = getLockpickGui()  
+            local currentMg, currentLock = getLockpickGui()  
   
             if running  
             and currentMg  
             and currentMg.Enabled  
-            and currentTaskCard  
-            and currentTaskCard.Visible  
-            and currentContentFrame  
-            and currentContentFrame.Visible  
             and currentLock  
             and currentLock.Visible then  
   
-                -- Reset the keyboard state on every new lockpick screen.  
-                -- Always send W-UP first, even if our local held flag is stale,  
-                -- so an already-held key cannot block the first aligned press.  
-                lockpickKeyUp(Enum.KeyCode.W)  
+                -- Reset the keyboard state on every new lockpick screen.
+                lockpickKeyUp(Enum.KeyCode.W)
                 LockpickHeld = false
                 LockpickLastPress = 0
-                print("[LOCKPICK] OPENED - KEY RESET, WAITING FOR ALIGNMENT")  
+
+                -- If the lock starts directly on the pin, close the minigame
+                -- from the far-left edge, then press E to reopen the crate.
+                -- The next opening is checked again; normal lockpick movement
+                -- starts as soon as the lock and pin are no longer overlapping.
+                local initialCurrent, initialTarget = readLockpickValues()
+                if type(initialCurrent) == "number"
+                and type(initialTarget) == "number"
+                and math.abs(initialTarget - initialCurrent) <= 4 then
+                    print("[LOCKPICK] INITIAL OVERLAP - REOPENING CRATE")
+                    lockpickRelease()
+                    local camera = workspace.CurrentCamera
+                    if camera then
+                        local viewport = camera.ViewportSize
+                        pcall(function()
+                            VIM:SendMouseButtonEvent(2, math.floor(viewport.Y * 0.5), 0, true, game)
+                            task.wait(0.06)
+                            VIM:SendMouseButtonEvent(2, math.floor(viewport.Y * 0.5), 0, false, game)
+                        end)
+                    end
+                    task.wait(0.25)
+                    lockpickKeyDown(Enum.KeyCode.E)
+                    task.wait(0.08)
+                    lockpickKeyUp(Enum.KeyCode.E)
+                    local closeDeadline = os.clock() + 1.5
+                    local stillOpen = true
+                    while running and os.clock() < closeDeadline do
+                        local checkMg, checkLock = getLockpickGui()
+                        stillOpen = checkMg ~= nil and checkMg.Enabled
+                            and checkLock ~= nil and checkLock.Visible
+                        if not stillOpen then break end
+                        task.wait(0.05)
+                    end
+                    -- Retry only after a genuinely new lockpick window appears.
+                    isOpen = stillOpen
+                    task.wait(0.35)
+                else
+                    print("[LOCKPICK] OPENED - KEY RESET, WAITING FOR ALIGNMENT")
+                end
             end  
         end  
   
-        if not isOpen and LockpickWasOpen then
-            -- The task card closed: force-release W immediately.
-            lockpickRelease()
-            lockpickKeyUp(Enum.KeyCode.W)
-            print("[LOCKPICK] TASK CLOSED - W RELEASED")
-        end
-
         LockpickWasOpen = isOpen  
   
         if isOpen and LockpickStepFunction then  
@@ -902,14 +923,12 @@ task.spawn(function()
   
                         LockpickLastMove = os.clock()  
                     end  
-                else  
-                    -- Exact alignment must always trigger a W tap. Do not let
-                    -- the RATTLING status suppress the press at the aligned position.
-                    if os.clock() - LockpickLastPress >= 0.12 then
-                        lockpickRelease()
-                        lockpickTap(Enum.KeyCode.W)
-                        LockpickLastPress = os.clock()
-                        print("[LOCKPICK] W TAP - ALIGNED (STATUS BYPASSED)")
+                else
+                    -- Hold W while the pin is aligned with the lock.
+                    -- Release as soon as alignment is lost or the task closes.
+                    if not LockpickHeld then
+                        lockpickPress()
+                        print("[LOCKPICK] W HOLD - ALIGNED")
                     end
                 end  
             end  
