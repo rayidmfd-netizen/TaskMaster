@@ -720,14 +720,14 @@ local LockpickStepFunction = nil
   
 local function getLockpickGui()  
     local mg = getMinigame()  
-    if not mg then return nil end  
+    if not mg then return nil, nil, nil, nil end  
   
     local backdrop = mg:FindFirstChild("Backdrop")  
     local taskCard = backdrop and backdrop:FindFirstChild("TaskCard")  
     local contentFrame = taskCard and taskCard:FindFirstChild("Content")  
     local lock = contentFrame and contentFrame:FindFirstChild("Lockpick")  
   
-    return mg, lock  
+    return mg, lock, taskCard, contentFrame  
 end  
   
 local function findLockpickFunction()  
@@ -827,7 +827,7 @@ task.spawn(function()
     print("[AUTO LOCKPICK] STARTING")  
   
     while running do  
-        local mg, lock = getLockpickGui()  
+        local mg, lock, taskCard, contentFrame = getLockpickGui()  
   
         if not LockpickStepFunction then  
             LockpickStepFunction = findLockpickFunction()  
@@ -839,17 +839,25 @@ task.spawn(function()
   
         local isOpen = mg ~= nil  
             and mg.Enabled  
+            and taskCard ~= nil  
+            and taskCard.Visible  
+            and contentFrame ~= nil  
+            and contentFrame.Visible  
             and lock ~= nil  
             and lock.Visible  
   
         if isOpen and not LockpickWasOpen then  
             task.wait(0.1)  
   
-            local currentMg, currentLock = getLockpickGui()  
+            local currentMg, currentLock, currentTaskCard, currentContentFrame = getLockpickGui()  
   
             if running  
             and currentMg  
             and currentMg.Enabled  
+            and currentTaskCard  
+            and currentTaskCard.Visible  
+            and currentContentFrame  
+            and currentContentFrame.Visible  
             and currentLock  
             and currentLock.Visible then  
   
@@ -863,6 +871,13 @@ task.spawn(function()
             end  
         end  
   
+        if not isOpen and LockpickWasOpen then
+            -- The task card closed: force-release W immediately.
+            lockpickRelease()
+            lockpickKeyUp(Enum.KeyCode.W)
+            print("[LOCKPICK] TASK CLOSED - W RELEASED")
+        end
+
         LockpickWasOpen = isOpen  
   
         if isOpen and LockpickStepFunction then  
